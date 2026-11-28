@@ -23,6 +23,8 @@ export type Stages = {
   drink: Record<DrinkKey, number> | null;
 };
 export type IntroScene = {
+  /** Resolves once the scene has everything it needs to show (the model scene waits for its GLB). */
+  loaded?: Promise<void>;
   frame: (st: Stages, time: number, exit: number) => void;
   resize: (w: number, h: number) => void;
   dispose: () => void;

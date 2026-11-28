@@ -6,6 +6,7 @@ import { AccountDashboard } from "@/components/account/AccountDashboard";
 import { PageHeading } from "@/components/PageHeading";
 import { InstallBonus } from "@/components/account/InstallBonus";
 import { getLoyalty, type LoyaltyDTO } from "@/lib/loyalty";
+import { FEATURES } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export default async function AccountPage() {
       where: { id: Number(session.sub) },
       include: { reservations: { orderBy: [{ date: "desc" }, { time: "desc" }] } },
     });
-    if (guest) loyalty = await getLoyalty(guest.id).catch(() => loyalty);
+    if (guest && FEATURES.loyalty) loyalty = await getLoyalty(guest.id).catch(() => loyalty);
   }
 
   return (
@@ -43,9 +44,11 @@ export default async function AccountPage() {
           />
         ) : (
           <>
-            <div className="mx-auto mb-6 max-w-md">
-              <InstallBonus received={false} loggedIn={false} />
-            </div>
+            {FEATURES.loyalty && (
+              <div className="mx-auto mb-6 max-w-md">
+                <InstallBonus received={false} loggedIn={false} />
+              </div>
+            )}
             <AuthForm />
             {/* Staff entrance — kept well below the form so guests don't hit it by mistake. */}
             <div className="mt-24 flex justify-center">

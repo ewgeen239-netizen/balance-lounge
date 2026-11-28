@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getGuestSession } from "@/lib/auth";
 import { buyCoupon, getLoyalty, grantInstallBonus } from "@/lib/loyalty";
 import { LOYALTY_LIVE } from "@/content/rewards";
+import { FEATURES } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,7 @@ async function guestId(): Promise<number | null> {
 }
 
 export async function GET() {
+  if (!FEATURES.loyalty) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const id = await guestId();
   if (!id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   return NextResponse.json(await getLoyalty(id));
@@ -29,7 +31,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const id = await guestId();
   if (!id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (!LOYALTY_LIVE) return NextResponse.json({ error: "coming_soon" }, { status: 403 });
+  if (!FEATURES.loyalty || !LOYALTY_LIVE) return NextResponse.json({ error: "coming_soon" }, { status: 403 });
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
 

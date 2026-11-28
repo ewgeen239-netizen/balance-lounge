@@ -62,12 +62,12 @@ export function AdminApp({
         { id: "dailyPhoto", label: "Zdjęcie dnia" },
         { id: "siteEvents", label: "Wydarzenia" },
         { id: "push", label: "Powiadomienia" },
-        ...(LOYALTY_LIVE ? [{ id: "coupons" as Tab, label: "Kupony" }] : []),
+        ...((LOYALTY_LIVE && FEATURES.loyalty) ? [{ id: "coupons" as Tab, label: "Kupony" }] : []),
         { id: "events", label: "Events & offers" },
         { id: "content", label: "Site content" },
         { id: "members", label: "Members" },
       ]
-    : [{ id: "reservations", label: "Reservations" }, ...(LOYALTY_LIVE ? [{ id: "coupons" as Tab, label: "Kupony" }] : [])];
+    : [{ id: "reservations", label: "Reservations" }, ...((LOYALTY_LIVE && FEATURES.loyalty) ? [{ id: "coupons" as Tab, label: "Kupony" }] : [])];
 
   return (
     <div className="min-h-screen bg-ink-950">
@@ -111,7 +111,7 @@ export function AdminApp({
         {isOwner && tab === "dailyPhoto" && <DailyPhotoPanel />}
         {isOwner && tab === "siteEvents" && <EventsAdminPanel initial={initialEvents} />}
         {isOwner && tab === "push" && <PushAdminPanel />}
-        {LOYALTY_LIVE && tab === "coupons" && <CouponsPanel />}
+        {(LOYALTY_LIVE && FEATURES.loyalty) && tab === "coupons" && <CouponsPanel />}
         {isOwner && tab === "events" && <MobileContentPanel />}
         {isOwner && tab === "content" && <ContentPanel bar={bar} about={about} />}
         {isOwner && tab === "members" && <MembersPanel currentName={adminName} />}

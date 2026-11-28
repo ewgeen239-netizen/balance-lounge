@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useLang } from "@/components/LangProvider";
 import { fill } from "@/lib/i18n";
 import { INSTALL_BONUS, LOYALTY_LIVE } from "@/content/rewards";
+import { FEATURES } from "@/lib/features";
 
 // iPhone outline (Dynamic Island, side buttons) with a "+" — vector, transparent background.
 const IPhonePlus = () => (
@@ -91,7 +92,7 @@ export function InstallPrompt({
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold leading-snug text-neutral-50">{t("install.title")}</span>
-                  <span className="mt-0.5 block text-xs leading-snug text-neutral-400">{LOYALTY_LIVE ? fill(t("install.sub"), { n: INSTALL_BONUS }) : t("install.subPlain")}</span>
+                  <span className="mt-0.5 block text-xs leading-snug text-neutral-400">{(LOYALTY_LIVE && FEATURES.loyalty) ? fill(t("install.sub"), { n: INSTALL_BONUS }) : t("install.subPlain")}</span>
                 </span>
               </button>
               <button

@@ -12,6 +12,7 @@ import { PushToast, Toast } from "./PushToast";
 import { PushNudge, type NudgeState } from "./PushNudge";
 import { fill } from "@/lib/i18n";
 import { INSTALL_BONUS, LOYALTY_LIVE } from "@/content/rewards";
+import { FEATURES } from "@/lib/features";
 import { POINTS_CHANGED } from "@/components/account/LoyaltyPanel";
 import { AUTO_TOPICS } from "@/lib/pushTopics";
 import {
@@ -130,7 +131,7 @@ export function PwaRoot() {
   // logging in inside the app collects it straight away. A guest who is not
   // logged in gets a 401 and nothing happens; a granted bonus is never repeated.
   useEffect(() => {
-    if (!LOYALTY_LIVE || !ready || !standalone || pathname.startsWith("/admin")) return;
+    if (!(LOYALTY_LIVE && FEATURES.loyalty) || !ready || !standalone || pathname.startsWith("/admin")) return;
     fetch("/api/account/loyalty", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

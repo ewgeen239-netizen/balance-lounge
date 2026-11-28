@@ -253,6 +253,14 @@ export function createIntroScene(canvas: HTMLCanvasElement, _kind: SceneKind): I
   const coalLight = new THREE.PointLight(0xff6a2a, 0, 0.9, 1.6);
   root.add(coalLight);
   let ready = false;
+  // The intro's clock waits for this (SiteIntro), so the assembly always
+  // starts from the first part instead of playing over an empty stage.
+  let markLoaded!: () => void;
+  let markFailed!: (e: unknown) => void;
+  const loaded = new Promise<void>((res, rej) => {
+    markLoaded = res;
+    markFailed = rej;
+  });
 
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   loader.load(MODEL_URL, (gltf) => {
@@ -312,7 +320,8 @@ export function createIntroScene(canvas: HTMLCanvasElement, _kind: SceneKind): I
     const coalY = Math.max(...["coal1", "coal2", "coal3"].map((n) => (parts.get(n)?.pivot.userData.home as THREE.Vector3)?.y ?? 0.95));
     coalLight.position.set(0, coalY + 0.03, 0.02);
     ready = true;
-  });
+    markLoaded();
+  }, undefined, (err) => markFailed(err));
 
   // Smoke over the bowl.
   const PUFFS = 16;
@@ -460,5 +469,5 @@ export function createIntroScene(canvas: HTMLCanvasElement, _kind: SceneKind): I
     renderer.dispose();
   };
 
-  return { frame, resize, dispose };
+  return { loaded, frame, resize, dispose };
 }

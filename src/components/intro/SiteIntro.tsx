@@ -40,6 +40,9 @@ const EXIT = 1150;
 const VIDEO_MIN = 7000; // the clip is 7.6 s and ends on the smoke
 const VIDEO_HOLD = 400;
 const VIDEO_EXIT = 1350;
+// The 3D scenes start their clock once the hookah model is on stage; after
+// this long without it the 2D hookah plays instead, so nobody waits forever.
+const MODEL_WAIT_MAX = 7000;
 
 type Scene = {
   viewBox: [number, number];
@@ -132,7 +135,10 @@ function deviceLanguage(): string {
 
 // Runs before first paint: a guest who already saw the intro this session
 // never gets a flash of it; otherwise the page behind can't scroll.
-const BOOT = `(function(){try{var d=document.documentElement;if(location.search.indexOf('intro=')<0&&sessionStorage.getItem('${SEEN_KEY}')){d.classList.add('intro-seen')}else{d.classList.add('intro-lock')}}catch(e){}})()`;
+// When the intro will play, it also starts fetching the hookah model and its
+// lighting right away, in parallel with the page's JS.
+const PRELOAD = ["/models/hookah.glb", "/intro/brown_photostudio_02_1k.hdr"];
+const BOOT = `(function(){try{var d=document.documentElement;if(location.search.indexOf('intro=')<0&&sessionStorage.getItem('${SEEN_KEY}')){d.classList.add('intro-seen')}else{d.classList.add('intro-lock');${JSON.stringify(PRELOAD)}.forEach(function(u){if(document.querySelector('link[href="'+u+'"]'))return;var l=document.createElement('link');l.rel='preload';l.as='fetch';l.href=u;l.crossOrigin='anonymous';document.head.appendChild(l)})}}catch(e){}})()`;
 const NOSCRIPT = `.site-intro{display:none!important}html.intro-lock,html.intro-lock body{overflow:auto!important}html.intro-lock main{transform:none!important;opacity:1!important}`;
 
 /**
@@ -152,6 +158,8 @@ export function SiteIntro() {
   const [noVideo, setNoVideo] = useState(false);
   const [devLang, setDevLang] = useState("pl");
   const skipRef = useRef(false);
+  // Set when the 3D scene can show (or fell back to 2D): the clock starts then.
+  const sceneReady = useRef(false);
 
   useEffect(() => {
     if (skipHere) return;
@@ -173,6 +181,8 @@ export function SiteIntro() {
     const chosen = pick && (VARIANTS as string[]).includes(pick) ? (pick as IntroVariant) : DEFAULT_VARIANT;
     setVariant(chosen);
     const isVideo = chosen === "video";
+    const waitsForModel = chosen === "assembly" || chosen === "hookah3d" || chosen === "pairing3d";
+    if (!waitsForModel) sceneReady.current = true;
 
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const min = reduced ? 700 : isVideo ? VIDEO_MIN : chosen === "assembly" ? ASSEMBLY_MIN : MIN;
@@ -184,6 +194,7 @@ export function SiteIntro() {
     window.addEventListener("load", onLoad);
 
     const t0 = performance.now();
+    let startAt = 0; // when the scene became ready: the assembly clock starts here
     let last = t0;
     let p = 0;
     let fullAt = 0;
@@ -201,10 +212,18 @@ export function SiteIntro() {
     const tick = (now: number) => {
       const dt = Math.min(64, now - last);
       last = now;
-      const el = now - t0;
       const skipping = skipRef.current;
+      if (!startAt) {
+        if (!sceneReady.current && now - t0 > MODEL_WAIT_MAX) {
+          sceneReady.current = true;
+          setNo3d(true); // model too slow: play the 2D hookah instead
+        }
+        if (sceneReady.current || skipping) startAt = now;
+      }
+      // Before the model is ready the progress stays at 0 (glow and embers only).
+      const el = startAt ? now - startAt : 0;
       const target =
-        frozen !== null && !skipping ? frozen : skipping ? 1 : Math.min(el / min, loaded || el > MAX ? 1 : 0.9);
+        frozen !== null && !skipping ? frozen : skipping ? 1 : !startAt ? 0 : Math.min(el / min, loaded || el > MAX ? 1 : 0.9);
       p += (target - p) * (1 - Math.pow(skipping ? 0.8 : 0.88, dt / 16.7));
       if (target === 1 && 1 - p < 0.002) p = 1;
       if (p === 1 && !fullAt && (frozen === null || skipping)) fullAt = now;
@@ -215,7 +234,7 @@ export function SiteIntro() {
         document.documentElement.classList.add("intro-leaving");
         document.documentElement.classList.remove("intro-lock");
       }
-      live.current = { p, time: el / 1000, exit };
+      live.current = { p, time: (now - t0) / 1000, exit };
       setF(live.current);
       if (exit >= 1) return finish();
       raf = requestAnimationFrame(tick);
@@ -298,7 +317,11 @@ export function SiteIntro() {
             model={assembly}
             live={live}
             ranges={{ base: scene.base, hookah: scene.hookah, drink: scene.drink }}
-            onFail={() => setNo3d(true)}
+            onFail={() => {
+              sceneReady.current = true;
+              setNo3d(true);
+            }}
+            onReady={() => (sceneReady.current = true)}
           />
         ) : (
           <div className="site-intro__glow" style={{ opacity: 0.6 + 0.4 * clamp01((p - 0.78) / 0.2) }} />
