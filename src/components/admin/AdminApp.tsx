@@ -10,15 +10,19 @@ import { MenuPanel } from "./MenuPanel";
 import { ContentPanel } from "./ContentPanel";
 import { MembersPanel } from "./MembersPanel";
 import { ChangePasswordModal } from "./ChangePasswordModal";
+import { TwoFactorModal } from "./TwoFactorModal";
 import { MobileContentPanel } from "./MobileContentPanel";
 import { EventsAdminPanel } from "./EventsAdminPanel";
 import { PushAdminPanel } from "./PushAdminPanel";
 import { CouponsPanel } from "./CouponsPanel";
+import { MixerAdminPanel } from "./MixerAdminPanel";
+import { FEATURES } from "@/lib/features";
+import { DailyPhotoPanel } from "./DailyPhotoPanel";
 import { LOYALTY_LIVE } from "@/content/rewards";
 import type { EventDTO } from "@/lib/events";
 import { Wordmark } from "../Wordmark";
 
-type Tab = "reservations" | "menu" | "content" | "members" | "events" | "siteEvents" | "push" | "coupons";
+type Tab = "reservations" | "menu" | "mixer" | "dailyPhoto" | "content" | "members" | "events" | "siteEvents" | "push" | "coupons";
 type Role = "owner" | "staff";
 
 export function AdminApp({
@@ -41,6 +45,7 @@ export function AdminApp({
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("reservations");
   const [showChangePw, setShowChangePw] = useState(false);
+  const [show2fa, setShow2fa] = useState(false);
 
   async function logout() {
     await fetch("/api/admin/logout", { method: "POST" });
@@ -53,6 +58,8 @@ export function AdminApp({
     ? [
         { id: "reservations", label: "Reservations" },
         { id: "menu", label: "Menu" },
+        ...(FEATURES.mixer ? [{ id: "mixer" as Tab, label: "Smaki shishy" }] : []),
+        { id: "dailyPhoto", label: "Zdjęcie dnia" },
         { id: "siteEvents", label: "Wydarzenia" },
         { id: "push", label: "Powiadomienia" },
         ...(LOYALTY_LIVE ? [{ id: "coupons" as Tab, label: "Kupony" }] : []),
@@ -77,6 +84,7 @@ export function AdminApp({
             <span className="hidden text-neutral-500 sm:inline">·</span>
             <span className="hidden text-neutral-300 sm:inline">{adminName}</span>
             <button onClick={() => setShowChangePw(true)} className="btn-ghost px-3 py-1.5 text-xs sm:px-4">Change password</button>
+            <button onClick={() => setShow2fa(true)} className="btn-ghost px-3 py-1.5 text-xs sm:px-4">2FA</button>
             <button onClick={logout} className="btn-ghost px-3 py-1.5 text-xs sm:px-4">Log out</button>
           </div>
         </div>
@@ -99,6 +107,8 @@ export function AdminApp({
       <main className="mx-auto max-w-6xl px-5 pb-28 pt-8 sm:pb-8">
         {tab === "reservations" && <ReservationsPanel initial={initialReservations} />}
         {isOwner && tab === "menu" && <MenuPanel initial={initialCategories} />}
+        {FEATURES.mixer && isOwner && tab === "mixer" && <MixerAdminPanel />}
+        {isOwner && tab === "dailyPhoto" && <DailyPhotoPanel />}
         {isOwner && tab === "siteEvents" && <EventsAdminPanel initial={initialEvents} />}
         {isOwner && tab === "push" && <PushAdminPanel />}
         {LOYALTY_LIVE && tab === "coupons" && <CouponsPanel />}
@@ -111,6 +121,7 @@ export function AdminApp({
         {tabs.map(tb => <button key={tb.id} onClick={() => setTab(tb.id)} aria-current={tab === tb.id ? "page" : undefined} className={cn("min-h-12 min-w-max flex-1 shrink-0 whitespace-nowrap rounded-xl px-3 text-[10px] font-medium", tab === tb.id ? "bg-neon/10 text-ember" : "text-neutral-400")}>{tb.label}</button>)}
       </nav>
       {showChangePw && <ChangePasswordModal onClose={() => setShowChangePw(false)} />}
+      {show2fa && <TwoFactorModal onClose={() => setShow2fa(false)} />}
     </div>
   );
 }

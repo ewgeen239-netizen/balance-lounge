@@ -25,6 +25,7 @@ import { ReservationProvider } from "@/components/booking/ReservationModal";
 import { ScrollReset } from "@/components/ScrollReset";
 import { CookieConsent } from "@/components/consent/CookieConsent";
 import { PwaRoot } from "@/components/pwa/PwaRoot";
+import { SiteIntro } from "@/components/intro/SiteIntro";
 import { kickPushQueue } from "@/lib/push";
 import { getBar } from "@/lib/data";
 import { getGuestSession } from "@/lib/auth";
@@ -67,9 +68,12 @@ export default async function RootLayout({
   const hours = parseJSON<HoursRow[]>(bar?.hours, []);
 
   return (
-    <html lang="pl" className={`${montserrat.variable} ${cormorant.variable}`}>
+    // suppressHydrationWarning: the intro boot script tags <html> before React hydrates.
+    <html lang="pl" className={`${montserrat.variable} ${cormorant.variable}`} suppressHydrationWarning>
       <body>
         <LangProvider>
+          {/* First-visit motion loader: the hookah assembles while the page loads. */}
+          <SiteIntro />
           <ReservationProvider hours={hours} loggedIn={!!guest}>
             <ScrollReset />
             <Header />
@@ -79,8 +83,6 @@ export default async function RootLayout({
               phone={bar?.phone ?? ""}
               instagram={bar?.instagram ?? ""}
               facebook={bar?.facebook ?? ""}
-              whatsapp={bar?.whatsapp ?? ""}
-              telegram={bar?.telegram ?? ""}
             />
           </ReservationProvider>
           {/* Cookie banner/settings; also loads Vercel Analytics only after consent. */}

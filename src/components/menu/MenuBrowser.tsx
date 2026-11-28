@@ -8,7 +8,8 @@ import { parseJSON, formatPrice, cn } from "@/lib/utils";
 import { ItemModal } from "./ItemModal";
 import { buildGroups } from "@/lib/menuGroups";
 import { ShishaFlavors } from "./ShishaFlavors";
-import { SHISHA_FLAVORS_LIVE } from "@/content/shishaFlavors";
+import { MenuReels, type ReelEntry } from "./MenuReels";
+import { FEATURES } from "@/lib/features";
 
 export type MenuItemDTO = {
   id: number;
@@ -16,6 +17,7 @@ export type MenuItemDTO = {
   description: string;
   price: number;
   photo: string;
+  video: string; // optional Reels clip
   available: boolean;
   alwaysOpen: boolean;
   badges: string;
@@ -126,17 +128,19 @@ const DAMAGES = {
   ],
 };
 
+const REELS_LABEL: T = { pl: "Wideo-menu", ru: "Видео-меню", en: "Video menu", ua: "Відео-меню", de: "Video-Menü" };
+
 function Badge({ code }: { code: string }) {
   const { t } = useLang();
   const key = code === "18+" ? "badge.18" : `badge.${code}`;
   return (
-    <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider", BADGE_STYLE[code] ?? "border-white/20 text-neutral-300")}>
+    <span className={cn("rounded-full border bg-black/60 px-1.5 py-0.5 text-[8.5px] font-semibold uppercase leading-none tracking-wider backdrop-blur-sm sm:text-[10px]", BADGE_STYLE[code] ?? "border-white/20 text-neutral-300")}>
       {t(key)}
     </span>
   );
 }
 
-export function MenuBrowser({ categories }: { categories: CategoryDTO[] }) {
+export function MenuBrowser({ categories, mixer }: { categories: CategoryDTO[]; mixer?: { show: boolean; total: number } }) {
   const { t, tr } = useLang();
   // Drop the fixed info notices from the browsable menu; they render as their own
   // plaque (top) and damages section (bottom).
@@ -148,6 +152,8 @@ export function MenuBrowser({ categories }: { categories: CategoryDTO[] }) {
   );
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<MenuItemDTO | null>(null);
+  // Index into `reelEntries` the Reels feed opened at; null = closed.
+  const [reelAt, setReelAt] = useState<number | null>(null);
   const [activeSlug, setActiveSlug] = useState<string>(menuCategories[0]?.slug ?? "");
 
   const tabBarRef = useRef<HTMLDivElement>(null);
@@ -168,6 +174,35 @@ export function MenuBrowser({ categories }: { categories: CategoryDTO[] }) {
       }))
       .filter((c) => c.items.length > 0);
   }, [menuCategories, q, tr]);
+
+  // The Reels feed follows the page: same order, same search, and only what can
+  // be ordered (items of a closed category stay out unless sold every day).
+  const reelEntries = useMemo<ReelEntry[]>(
+    () =>
+      visible.flatMap((c) =>
+        c.items
+          .filter((it) => !c.closed || it.alwaysOpen)
+          .map((item) => ({ item, catSlug: c.slug, catName: c.name })),
+      ),
+    [visible],
+  );
+  // A tile opens the Reels feed at that item; without the video menu, its card.
+  const openReel = (id: number) => {
+    if (!FEATURES.reels) {
+      const item = menuCategories.flatMap((c) => c.items).find((it) => it.id === id);
+      if (item) setSelected(item);
+      return;
+    }
+    const i = reelEntries.findIndex((e) => e.item.id === id);
+    if (i >= 0) setReelAt(i);
+  };
+
+  // Shared links (/menu?item=12) open straight at that item.
+  useEffect(() => {
+    const id = Number(new URLSearchParams(location.search).get("item"));
+    if (id) openReel(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Scroll-spy: highlight the category currently under the sticky bar.
   useEffect(() => {
@@ -217,58 +252,63 @@ export function MenuBrowser({ categories }: { categories: CategoryDTO[] }) {
 
   const isAlwaysOpen = (it: MenuItemDTO) => it.alwaysOpen;
 
-  const renderCard = (it: MenuItemDTO, idx: number) => (
-    <motion.article
-      key={it.id}
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.4, delay: (idx % 6) * 0.04 }}
-      onClick={() => setSelected(it)}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setSelected(it)}
-      className={cn("glass card-hover flex cursor-pointer flex-col overflow-hidden rounded-2xl", !it.available && "opacity-60")}
-    >
-      {it.photo && (
-        <div className="relative aspect-[4/3] w-full shrink-0">
-          <Image src={it.photo} alt={tr(it.name)} fill className="object-cover" sizes="(max-width:640px) 50vw, 300px" />
-        </div>
-      )}
-      <div className="flex flex-1 flex-col p-3.5 sm:p-5">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="text-sm font-medium text-neutral-50 sm:text-base">{tr(it.name)}</h3>
-          {it.price > 0 && (
-            <span className="whitespace-nowrap text-sm font-semibold text-ember">
-              {parseJSON<{ portion?: boolean }[]>(it.options, []).some((g) => g.portion) && (
-                <span className="mr-1 text-[10px] font-normal uppercase tracking-wider text-neutral-500">{t("menu.from")}</span>
-              )}
-              {formatPrice(it.price)}
+  // Compact tile, Reels-grid style: three across on any phone, every tile the
+  // same height (square photo, two-line name, price on one baseline). The full
+  // description, options and notes live in the Reels slide and the item card.
+  const renderCard = (it: MenuItemDTO, idx: number) => {
+    const badges = parseJSON<string[]>(it.badges, []);
+    const fromPrice = parseJSON<{ portion?: boolean }[]>(it.options, []).some((g) => g.portion);
+    return (
+      <motion.article
+        key={it.id}
+        initial={{ opacity: 0, y: 12 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "0px 0px -40px 0px" }}
+        transition={{ duration: 0.35, delay: (idx % 6) * 0.03 }}
+        onClick={() => openReel(it.id)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && openReel(it.id)}
+        className={cn(
+          "group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-white/[0.07] bg-ink-900/70 transition hover:border-ember/40",
+          !it.available && "opacity-60",
+        )}
+      >
+        <div className="relative aspect-square w-full shrink-0 overflow-hidden bg-black">
+          {it.photo ? (
+            <Image src={it.photo} alt={tr(it.name)} fill className="object-cover transition duration-500 group-hover:scale-105" sizes="(max-width:640px) 34vw, (max-width:1024px) 25vw, 240px" />
+          ) : (
+            <span className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(circle_at_50%_40%,#3a1410,#0b0506_70%)] [font-family:var(--font-serif),Georgia,serif] text-4xl text-ember/40">
+              {tr(it.name).slice(0, 1)}
             </span>
           )}
-        </div>
-        <p className="mt-1.5 line-clamp-3 text-xs text-neutral-400 sm:text-sm sm:line-clamp-none">{tr(it.description)}</p>
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 sm:gap-2">
-          {parseJSON<string[]>(it.badges, []).map((b) => <Badge key={b} code={b} />)}
+          {badges.length > 0 && (
+            <span className="absolute left-1.5 top-1.5 flex flex-col items-start gap-1">
+              {badges.slice(0, 2).map((b) => <Badge key={b} code={b} />)}
+            </span>
+          )}
+          {/* Opens as a reel */}
+          {FEATURES.reels && <span aria-hidden className="absolute bottom-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/55 text-neutral-100 backdrop-blur-sm">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z" /></svg>
+          </span>}
           {!it.available && (
-            <span className="rounded-full border border-neutral-600 px-2 py-0.5 text-[10px] uppercase tracking-wider text-neutral-400">
+            <span className="absolute inset-x-0 bottom-0 bg-black/70 py-1 text-center text-[9px] font-semibold uppercase tracking-wider text-neutral-200">
               {t("menu.soldout")}
             </span>
           )}
         </div>
-        {tr(it.name).toLowerCase().includes("cybuch") && (
-          <div className="mt-auto pt-3">
-            <div className="flex items-center gap-2 rounded-xl border border-ember/30 bg-gradient-to-r from-ember/10 to-transparent px-3 py-2">
-              <span className="text-ember">✦</span>
-              <span className="text-[11px] font-medium italic leading-snug text-ember/90 sm:text-xs">
-                {t("menu.eshishaNote")}
-              </span>
-            </div>
-          </div>
-        )}
-      </div>
-    </motion.article>
-  );
+        <div className="flex flex-1 flex-col px-2 pb-2 pt-1.5 sm:px-3 sm:pb-3 sm:pt-2">
+          <h3 className="line-clamp-2 min-h-[2.5em] text-[12px] font-medium leading-[1.25] text-neutral-50 sm:text-sm">{tr(it.name)}</h3>
+          {it.price > 0 && (
+            <span className="mt-1 whitespace-nowrap text-[12px] font-semibold tabular-nums text-ember sm:text-sm">
+              {fromPrice && <span className="mr-0.5 text-[9px] font-normal uppercase tracking-wider text-neutral-500">{t("menu.from")} </span>}
+              {formatPrice(it.price)}
+            </span>
+          )}
+        </div>
+      </motion.article>
+    );
+  };
 
   return (
     <div>
@@ -277,7 +317,7 @@ export function MenuBrowser({ categories }: { categories: CategoryDTO[] }) {
         <div className="container-x flex flex-col gap-3">
           {/* Row 1 — main groups */}
           <div className="flex items-center gap-3">
-            <div className="flex flex-1 gap-1 overflow-x-auto">
+            <div className="flex flex-1 gap-1 overflow-x-auto [scrollbar-width:none]">
               {groups.map((g, i) => (
                 <button
                   key={g.key}
@@ -293,6 +333,11 @@ export function MenuBrowser({ categories }: { categories: CategoryDTO[] }) {
                 </button>
               ))}
             </div>
+            {FEATURES.reels && (
+              <span className="hidden lg:block">
+                <ReelsButton disabled={reelEntries.length === 0} onClick={() => setReelAt(0)} label={tr(REELS_LABEL)} />
+              </span>
+            )}
             <div className="input hidden items-center gap-2.5 lg:flex lg:w-64">
             <svg className="shrink-0 text-neutral-500" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />
@@ -323,7 +368,9 @@ export function MenuBrowser({ categories }: { categories: CategoryDTO[] }) {
           )}
 
           {/* Search — inline on mobile, where it doesn't fit next to the groups */}
-          <div className="input flex items-center gap-2.5 lg:hidden">
+          <div className="flex items-center gap-2 lg:hidden">
+          {FEATURES.reels && <ReelsButton disabled={reelEntries.length === 0} onClick={() => setReelAt(0)} label={tr(REELS_LABEL)} />}
+          <div className="input flex min-w-0 flex-1 items-center gap-2.5">
             <svg className="shrink-0 text-neutral-500" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />
             </svg>
@@ -333,6 +380,7 @@ export function MenuBrowser({ categories }: { categories: CategoryDTO[] }) {
               placeholder={t("menu.search")}
               className="w-full min-w-0 border-0 bg-transparent p-0 text-neutral-100 outline-none placeholder:text-neutral-500"
             />
+          </div>
           </div>
         </div>
       </div>
@@ -400,18 +448,18 @@ export function MenuBrowser({ categories }: { categories: CategoryDTO[] }) {
                     </div>
                   )}
 
-                  {SHISHA_FLAVORS_LIVE && c.slug === "shisha" && !q && <ShishaFlavors items={c.items} onOpen={setSelected} />}
+                  {FEATURES.mixer && mixer?.show && c.slug === "shisha" && !q && <ShishaFlavors total={mixer.total} />}
 
                 {closed ? (
                   <>
                     {/* Items sold every day stay open even when the category is closed. */}
                     {c.items.some(isAlwaysOpen) && (
-                      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3">
+                      <div className="mb-6 grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-5 xl:grid-cols-6">
                         {c.items.filter(isAlwaysOpen).map((it, idx) => renderCard(it, idx))}
                       </div>
                     )}
                     <div className="relative select-none">
-                      <div className="pointer-events-none grid grid-cols-2 gap-3 opacity-70 blur-[6px] saturate-50 sm:gap-5 xl:grid-cols-3">
+                      <div className="pointer-events-none grid grid-cols-3 gap-2 opacity-70 blur-[6px] saturate-50 sm:grid-cols-4 sm:gap-3 lg:grid-cols-5 xl:grid-cols-6">
                         {c.items.filter((it) => !isAlwaysOpen(it)).map((it, idx) => renderCard(it, idx))}
                       </div>
                       <div className="absolute inset-0 flex items-center justify-center">
@@ -422,7 +470,7 @@ export function MenuBrowser({ categories }: { categories: CategoryDTO[] }) {
                     </div>
                   </>
                 ) : (
-                  <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3">
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-5 xl:grid-cols-6">
                     {c.items.map((it, idx) => renderCard(it, idx))}
                   </div>
                 )}
@@ -456,6 +504,9 @@ export function MenuBrowser({ categories }: { categories: CategoryDTO[] }) {
         </div>
       </section>
 
+      {FEATURES.reels && reelAt !== null && (
+        <MenuReels entries={reelEntries} start={reelAt} onClose={() => setReelAt(null)} onDetails={setSelected} />
+      )}
       <ItemModal item={selected} onClose={() => setSelected(null)} />
     </div>
   );
@@ -478,3 +529,19 @@ const TabBtn = ({ active, onClick, children, btnRef }: {
     {children}
   </button>
 );
+
+function ReelsButton({ onClick, label, disabled }: { onClick: () => void; label: string; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="flex shrink-0 items-center gap-2 rounded-full border border-ember/40 bg-gradient-to-r from-ember/20 to-neon/10 px-3.5 py-2.5 text-sm font-medium text-neutral-50 transition hover:border-ember disabled:opacity-40"
+    >
+      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ember text-ink-950">
+        <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M7 4.5v15l13-7.5z" /></svg>
+      </span>
+      {label}
+    </button>
+  );
+}

@@ -12,7 +12,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr("");
-    if (next.length < 6) return setErr("New password must be at least 6 characters.");
+    if (next.length < 10) return setErr("New password must be at least 10 characters.");
     if (next !== confirm) return setErr("Passwords do not match.");
     setStatus("loading");
     const res = await fetch("/api/admin/change-password", {
@@ -24,7 +24,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
       setStatus("done");
     } else {
       const j = await res.json().catch(() => ({}));
-      setErr(j.error === "wrong_current" ? "Current password is incorrect." : "Something went wrong.");
+      setErr(j.error === "wrong_current" ? "Current password is incorrect." : j.error === "too_many_requests" ? "Too many attempts, try again later." : "Something went wrong.");
       setStatus("error");
     }
   }
@@ -50,11 +50,11 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
             </div>
             <div>
               <label className="label">New password</label>
-              <input type="password" value={next} onChange={(e) => setNext(e.target.value)} className="input" minLength={6} required />
+              <input type="password" value={next} onChange={(e) => setNext(e.target.value)} className="input" minLength={10} autoComplete="new-password" required />
             </div>
             <div>
               <label className="label">Confirm new password</label>
-              <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="input" minLength={6} required />
+              <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="input" minLength={10} autoComplete="new-password" required />
             </div>
             {err && <p className="rounded-xl border border-neon/40 bg-neon/10 px-4 py-2 text-sm text-neon">{err}</p>}
             <button type="submit" disabled={status === "loading"} className="btn-primary w-full disabled:opacity-50">

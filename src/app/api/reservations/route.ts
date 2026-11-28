@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getGuestSession } from "@/lib/auth";
+import { limitByIp } from "@/lib/rateLimit";
 import { notifyNewReservation } from "@/lib/notify";
 import { parseJSON, slotsForDate, isPastDate, type HoursRow } from "@/lib/utils";
 
@@ -17,6 +18,9 @@ const schema = z.object({
 });
 
 export async function POST(req: Request) {
+  // A real guest books once or twice; 6 requests per 10 min stops form spam.
+  const limited = await limitByIp(req, "reservation", 6, 600);
+  if (limited) return limited;
   let body: unknown;
   try {
     body = await req.json();

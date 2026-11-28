@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { LANGS } from "@/lib/i18n";
 import { PUSH_TOPICS } from "@/lib/pushTopics";
+import { limitByIp } from "@/lib/rateLimit";
 
 // Notification subscriptions of the installed app.
 //   { action: "save",   subscription, topics, lang } → store / update the visitor's choice
@@ -49,6 +50,8 @@ const body = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(req: Request) {
+  const limited = await limitByIp(req, "push", 30, 600);
+  if (limited) return limited;
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
   const b = parsed.data;

@@ -4,6 +4,14 @@ import { requireOwner } from "@/lib/adminGuard";
 
 const asJSON = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
 
+const isHttps = (v: string) => {
+  try {
+    return new URL(v).protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
 // Update Bar info and/or About content in one call.
 export async function PATCH(req: Request) {
   const denied = await requireOwner();
@@ -15,11 +23,27 @@ export async function PATCH(req: Request) {
     const bar = await prisma.bar.findFirst();
     if (bar) {
       const data: Record<string, unknown> = {};
-      for (const k of ["name", "subtitle", "address", "phone", "email", "instagram", "facebook", "whatsapp", "telegram", "heroImage", "heroNeon"]) {
-        if (b[k] !== undefined) data[k] = String(b[k]);
+      for (const k of ["name", "subtitle", "address", "phone", "email", "heroImage", "heroNeon"]) {
+        if (b[k] !== undefined) data[k] = String(b[k]).slice(0, 500);
       }
-      if (b.lat !== undefined) data.lat = Number(b.lat);
-      if (b.lng !== undefined) data.lng = Number(b.lng);
+      // Profile links end up in href attributes: only https:// (or empty), so a
+      // javascript: or data: link can never be planted on the site.
+      for (const k of ["instagram", "facebook"]) {
+        if (b[k] === undefined) continue;
+        const v = String(b[k]).trim().slice(0, 500);
+        if (v && !isHttps(v)) return NextResponse.json({ error: "invalid_url", field: k }, { status: 400 });
+        data[k] = v;
+      }
+      if (b.lat !== undefined) {
+        const lat = Number(b.lat);
+        if (!Number.isFinite(lat) || Math.abs(lat) > 90) return NextResponse.json({ error: "invalid_lat" }, { status: 400 });
+        data.lat = lat;
+      }
+      if (b.lng !== undefined) {
+        const lng = Number(b.lng);
+        if (!Number.isFinite(lng) || Math.abs(lng) > 180) return NextResponse.json({ error: "invalid_lng" }, { status: 400 });
+        data.lng = lng;
+      }
       if (b.hours !== undefined) data.hours = asJSON(b.hours);
       if (b.gallery !== undefined) data.gallery = asJSON(b.gallery);
       await prisma.bar.update({ where: { id: bar.id }, data });

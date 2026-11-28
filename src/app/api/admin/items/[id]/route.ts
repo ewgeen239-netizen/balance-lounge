@@ -16,6 +16,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   if (body.description !== undefined) data.description = asJSON(body.description);
   if (body.price !== undefined) data.price = Number(body.price);
   if (body.photo !== undefined) data.photo = String(body.photo);
+  if (body.video !== undefined) data.video = String(body.video);
   if (body.available !== undefined) data.available = Boolean(body.available);
   if (body.alwaysOpen !== undefined) data.alwaysOpen = Boolean(body.alwaysOpen);
   if (body.badges !== undefined) data.badges = asJSON(body.badges);

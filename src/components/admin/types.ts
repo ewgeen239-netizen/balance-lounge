@@ -5,6 +5,7 @@ export type AdminItem = {
   description: string; // JSON
   price: number;
   photo: string;
+  video: string; // optional Reels clip
   available: boolean;
   alwaysOpen: boolean; // stays open when the category is closed by schedule
   badges: string; // JSON

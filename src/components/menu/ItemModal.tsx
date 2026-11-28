@@ -38,6 +38,7 @@ export function ItemModal({ item, onClose }: { item: MenuItemDTO | null; onClose
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
+          data-item-modal
           className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm sm:p-8"
         >
           <motion.div

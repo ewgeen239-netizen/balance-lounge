@@ -1,23 +1,20 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/adminGuard";
-import { getAdminSession, verifyPassword, hashPassword } from "@/lib/auth";
+import { getAdminSession, verifyPassword, hashPassword, createAdminSession } from "@/lib/auth";
+import { hit } from "@/lib/rateLimit";
 
 const schema = z.object({
-  currentPassword: z.string().min(1),
-  newPassword: z.string().min(6).max(100),
+  currentPassword: z.string().min(1).max(200),
+  newPassword: z.string().min(10).max(200),
 });
 
 export async function POST(req: Request) {
-  const denied = await requireAdmin();
-  if (denied) return denied;
-
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await hit("admin-change-pw", session.sub, 10, 3600))) return NextResponse.json({ error: "too_many_requests" }, { status: 429 });
 
-  const body = await req.json().catch(() => null);
-  const parsed = schema.safeParse(body);
+  const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "validation" }, { status: 400 });
   const { currentPassword, newPassword } = parsed.data;
 
@@ -26,10 +23,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "wrong_current" }, { status: 401 });
   }
 
-  await prisma.adminUser.update({
+  const updated = await prisma.adminUser.update({
     where: { id: admin.id },
     data: { passwordHash: await hashPassword(newPassword) },
   });
-
+  // The new password signs out every other device; this one stays signed in.
+  await createAdminSession(updated);
   return NextResponse.json({ ok: true });
 }

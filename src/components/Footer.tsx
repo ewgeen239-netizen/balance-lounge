@@ -7,14 +7,13 @@ import { Wordmark } from "./Wordmark";
 import { SocialLinks } from "./SocialLinks";
 import { openCookieSettings } from "@/lib/consent";
 import { openPushSettings } from "@/lib/pushClient";
+import { FEATURES } from "@/lib/features";
 
 type FooterProps = {
   address: string;
   phone: string;
   instagram: string;
   facebook: string;
-  whatsapp: string;
-  telegram: string;
 };
 
 export function Footer(props: FooterProps) {
@@ -38,7 +37,7 @@ export function Footer(props: FooterProps) {
           <a href={`tel:${props.phone.replace(/\s/g, "")}`} className="block text-neutral-200 hover:text-neon">
             {props.phone}
           </a>
-          <SocialLinks instagram={props.instagram} facebook={props.facebook} whatsapp={props.whatsapp} telegram={props.telegram} size="sm" className="pt-3" />
+          <SocialLinks instagram={props.instagram} facebook={props.facebook} size="sm" className="pt-3" />
         </div>
 
         <div className="space-y-2 text-sm md:text-right">
@@ -55,6 +54,21 @@ export function Footer(props: FooterProps) {
           <button onClick={openPushSettings} className="hover:text-neon">{t("push.settings")}</button>
         </div>
         © {new Date().getFullYear()} BALANCE — Szczecin. {t("footer.rights")}
+        {/* CC-BY-4.0 requires crediting the 3D models used in the intro and in Balans smaku. */}
+        <p className="mt-2 text-[10px] text-neutral-600">
+          3D:{" "}
+          <a href="https://sketchfab.com/3d-models/hookah-422820f79eed4502ac419b2fe9875696" target="_blank" rel="noopener noreferrer" className="hover:text-neon">„Hookah” — artyrey</a>
+          {FEATURES.mixer && (
+            <>
+              {", "}
+              <a href="https://sketchfab.com/3d-models/scales-918f62b9d3874fbb909b077b94a2d355" target="_blank" rel="noopener noreferrer" className="hover:text-neon">„Scales” — farooq.smurf</a>
+              {", "}
+              <a href="https://sketchfab.com/SNUS.TCHK" target="_blank" rel="noopener noreferrer" className="hover:text-neon">„FAFF premium hookah tobacco” — SNUS.TCHK</a>
+            </>
+          )}
+          {" · "}
+          <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="hover:text-neon">CC BY 4.0</a>
+        </p>
       </div>
     </footer>
   );

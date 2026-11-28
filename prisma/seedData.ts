@@ -49,13 +49,13 @@ export async function seedDatabase(prisma: PrismaClient) {
     data: {
       name: "BALANCE",
       subtitle: "COCTAILS & SHISHA",
-      address: "Księcia Bogusława X 2/1, 70-440 Szczecin, Polska",
+      address: "Księcia Bogusława X 1, 70-440 Szczecin",
       phone: "729 559 179",
       email: "kontakt@balancecoctails.pl",
-      instagram: "https://instagram.com/balancecoctails",
+      instagram: "https://www.instagram.com/balance.lounge.bar",
       facebook: "https://facebook.com/balancecoctails",
-      whatsapp: "https://wa.me/48729559179",
-      telegram: "https://t.me/balancecoctails",
+      whatsapp: "",
+      telegram: "",
       lat: 53.430730108255155,
       lng: 14.544568385793067,
       heroImage: "/head.jpg",
@@ -167,24 +167,32 @@ export async function seedDatabase(prisma: PrismaClient) {
   // official notices rendered directly by the menu UI (see MenuBrowser), not as
   // editable categories — so they are intentionally not seeded here.
 
+  // On a deployed site the owner's password must come from ADMIN_PASSWORD, and
+  // the demo accounts with known passwords (worker / guest) are not created.
+  const deployed = !!process.env.VERCEL;
   const adminUser = process.env.ADMIN_USERNAME || "admin";
-  const adminPass = process.env.ADMIN_PASSWORD || "balance123";
+  const adminPass = process.env.ADMIN_PASSWORD || (deployed ? "" : "balance123");
+  if (deployed && adminPass.length < 10) throw new Error("Set ADMIN_PASSWORD (10+ characters) before seeding a deployed database.");
   await prisma.adminUser.create({
-    data: { username: adminUser, passwordHash: await bcrypt.hash(adminPass, 10), role: "owner" },
+    data: { username: adminUser, passwordHash: await bcrypt.hash(adminPass, 12), role: "owner" },
   });
-  // Demo staff account (reservations only).
-  await prisma.adminUser.create({
-    data: { username: "worker", passwordHash: await bcrypt.hash("worker123", 10), role: "staff" },
-  });
+  if (!deployed) {
+    // Demo staff account (reservations only) — local dev only.
+    await prisma.adminUser.create({
+      data: { username: "worker", passwordHash: await bcrypt.hash("worker123", 10), role: "staff" },
+    });
+  }
 
-  const guest = await prisma.guestUser.create({
-    data: {
-      email: "guest@example.com",
-      phone: "500100200",
-      name: "Jan Kowalski",
-      passwordHash: await bcrypt.hash("guest123", 10),
-    },
-  });
+  const guest = deployed
+    ? null
+    : await prisma.guestUser.create({
+        data: {
+          email: "guest@example.com",
+          phone: "500100200",
+          name: "Jan Kowalski",
+          passwordHash: await bcrypt.hash("guest123", 10),
+        },
+      });
 
   const today = new Date();
   const day = (offset: number) => {
@@ -194,7 +202,7 @@ export async function seedDatabase(prisma: PrismaClient) {
   };
   await prisma.reservation.createMany({
     data: [
-      { date: day(0), time: "19:00", guests: 4, name: "Jan Kowalski", phone: "500100200", zone: "Strefa lounge", status: "confirmed", tableNo: 5, guestId: guest.id, comment: "Urodziny" },
+      { date: day(0), time: "19:00", guests: 4, name: "Jan Kowalski", phone: "500100200", zone: "Strefa lounge", status: "confirmed", tableNo: 5, guestId: guest?.id ?? null, comment: "Urodziny" },
       { date: day(0), time: "21:00", guests: 2, name: "Anna Nowak", phone: "600200300", zone: "Przy barze", status: "pending" },
       { date: day(1), time: "20:00", guests: 6, name: "Piotr Wiśniewski", phone: "700300400", zone: "Sala główna", status: "confirmed", tableNo: 11 },
       { date: day(2), time: "22:00", guests: 3, name: "Olena Shevchenko", phone: "512345678", zone: "Strefa lounge", status: "pending", comment: "Shisha premium" },
@@ -202,7 +210,8 @@ export async function seedDatabase(prisma: PrismaClient) {
     ],
   });
 
-  console.log(`✅ Seed complete. Admin: ${adminUser} / ${adminPass}  |  Guest: guest@example.com / guest123`);
+  // Never print a real password into the deploy log.
+  console.log(deployed ? `✅ Seed complete. Admin: ${adminUser}` : `✅ Seed complete. Admin: ${adminUser} / ${adminPass}  |  Guest: guest@example.com / guest123`);
 }
 
 function parseOptions(json: string): unknown[] {

@@ -4,25 +4,55 @@ import { confirmReservation, cancelReservation, freeTablesForDate, notifyGuestCo
 import { LARGE_GROUP, TABLES } from "@/lib/tables";
 import { prisma } from "@/lib/db";
 import { handleWizard, handleWizardReply, isWizardCallback, startKeyboard } from "@/lib/tgWizard";
+import { timingSafeEqual } from "crypto";
+import { cleanCaption, photoOf, storeTelegramPhoto } from "@/lib/dailyPhoto";
 
 const VALID_TABLE_NOS = new Set(TABLES.map((t) => t.no));
 
-// Telegram delivers button presses here. Secured by a secret token set on the
-// webhook (Telegram echoes it in this header) plus a chat-id allowlist.
+const sameSecret = (a: string, b: string) => {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+};
+
+// Telegram delivers messages and button presses here. Secured by a secret token
+// set on the webhook (Telegram echoes it in this header) plus a chat-id
+// allowlist: only the staff chats in TELEGRAM_CHAT_ID can do anything.
 export async function POST(req: Request) {
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
-  if (!secret || req.headers.get("x-telegram-bot-api-secret-token") !== secret) {
+  if (!secret || !sameSecret(req.headers.get("x-telegram-bot-api-secret-token") ?? "", secret)) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
 
   const update = await req.json().catch(() => null);
   const allow = (process.env.TELEGRAM_CHAT_ID ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  // No allowlist = nobody: an unset variable must never open the bot to everyone.
+  const allowed = (chatId: unknown) => allow.includes(String(chatId ?? ""));
+
+  // A fixed caption ("Edit" in Telegram) follows the photo onto the site.
+  const edited = update?.edited_message;
+  if (edited && allowed(edited.chat?.id) && photoOf(edited)) {
+    await prisma.dailyPhoto.updateMany({
+      where: { tgChatId: String(edited.chat.id), tgMessageId: Number(edited.message_id) },
+      data: { caption: cleanCaption(edited.caption) },
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  const msg = update?.message;
+
+  // A photo (with a caption) from staff → «Zdjęcie dnia» on the home page.
+  const photo = photoOf(msg);
+  if (photo) {
+    if (!allowed(msg.chat?.id)) return NextResponse.json({ ok: true });
+    await publishDailyPhoto(msg, photo, new URL(req.url).origin);
+    return NextResponse.json({ ok: true });
+  }
 
   // Text commands: staff can enter a booking straight from the chat.
-  const msg = update?.message;
   if (msg?.text) {
     const from = String(msg.chat?.id ?? "");
-    if (allow.length && !allow.includes(from)) return NextResponse.json({ ok: true });
+    if (!allowed(from)) return NextResponse.json({ ok: true });
 
     // Reply to the wizard's "name?" prompt → create the booking.
     const replyTo = msg.reply_to_message?.text as string | undefined;
@@ -37,12 +67,21 @@ export async function POST(req: Request) {
   const cb = update?.callback_query;
   if (!cb) return NextResponse.json({ ok: true }); // ignore other updates
   const chatId = String(cb.message?.chat?.id ?? "");
-  if (allow.length && !allow.includes(chatId)) {
+  if (!allowed(chatId)) {
     await telegramCall("answerCallbackQuery", { callback_query_id: cb.id, text: "Brak uprawnień." });
     return NextResponse.json({ ok: true });
   }
 
   const cbData = String(cb.data ?? "");
+
+  // «Zdjęcie dnia»: take a published photo off the site.
+  if (cbData.startsWith("pod:hide:")) {
+    const photoId = Number(cbData.slice("pod:hide:".length));
+    const done = Number.isInteger(photoId) && (await prisma.dailyPhoto.updateMany({ where: { id: photoId }, data: { hidden: true } })).count > 0;
+    await telegramCall("answerCallbackQuery", { callback_query_id: cb.id, text: done ? "Zdjęcie usunięte ze strony." : "Nie znaleziono zdjęcia." });
+    if (done) await telegramCall("editMessageReplyMarkup", { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } });
+    return NextResponse.json({ ok: true });
+  }
 
   // Button-driven new-booking wizard.
   if (isWizardCallback(cbData)) {
@@ -144,6 +183,34 @@ export async function POST(req: Request) {
   return NextResponse.json({ ok: true });
 }
 
+/** Stores a staff photo and puts it on the home page as «Zdjęcie dnia». */
+async function publishDailyPhoto(msg: any, photo: NonNullable<ReturnType<typeof photoOf>>, origin: string): Promise<void> {
+  const chatId = msg.chat.id;
+  const reply = (text: string, extra: Record<string, unknown> = {}) =>
+    telegramCall("sendMessage", { chat_id: chatId, text, parse_mode: "HTML", reply_to_message_id: msg.message_id, ...extra });
+
+  const stored = await storeTelegramPhoto(photo);
+  if ("error" in stored) {
+    const why = stored.error === "too_large" ? "Plik jest za duży (max 10 MB)." : stored.error === "not_image" ? "To nie jest zdjęcie JPG/PNG/WebP." : "Nie udało się pobrać zdjęcia, spróbuj jeszcze raz.";
+    await reply(`⚠️ ${why}`);
+    return;
+  }
+  const row = await prisma.dailyPhoto.create({
+    data: { url: stored.url, caption: cleanCaption(msg.caption), tgChatId: String(chatId), tgMessageId: Number(msg.message_id) },
+  });
+  await reply(
+    "📸 <b>Zdjęcie dnia jest na stronie głównej.</b>\nPodpis zmienisz, edytując wiadomość w Telegramie.",
+    {
+      reply_markup: {
+        inline_keyboard: [[
+          { text: "👀 Zobacz", url: `${origin}/#zdjecie-dnia` },
+          { text: "🗑 Usuń ze strony", callback_data: `pod:hide:${row.id}` },
+        ]],
+      },
+    },
+  );
+}
+
 const HELP = [
   "🗓 <b>Rezerwacje — BALANCE</b>",
   "",
@@ -152,6 +219,8 @@ const HELP = [
   "",
   "Dla wprawnych — jedną komendą:",
   "<code>/rezerwacja jutro 20:00 4 Jan 500100200 5</code>",
+  "",
+  "📸 <b>Zdjęcie dnia</b>: wyślij tu zdjęcie z podpisem — pojawi się na stronie głównej.",
 ].join("\n");
 
 function dayOffset(days: number): string {

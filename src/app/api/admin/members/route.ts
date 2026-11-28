@@ -16,7 +16,7 @@ export async function GET() {
 
 const schema = z.object({
   username: z.string().min(2).max(40),
-  password: z.string().min(6).max(100),
+  password: z.string().min(10).max(200),
   role: z.enum(["owner", "staff"]).default("staff"),
 });
 

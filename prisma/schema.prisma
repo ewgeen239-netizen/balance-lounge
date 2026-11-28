@@ -65,6 +65,8 @@ model MenuItem {
   description String // JSON translatable
   price       Float
   photo       String   @default("")
+  // Short vertical clip for the menu's Reels view; empty = animated photo.
+  video       String   @default("")
   available   Boolean  @default(true)
   // Stays on sale even when its category is closed by the auto-schedule.
   alwaysOpen  Boolean  @default(false)
@@ -123,6 +125,10 @@ model AdminUser {
   username     String   @unique
   passwordHash String
   role         String   @default("owner") // "owner" = full access, "staff" = reservations only
+  // Base32 TOTP secret once two-factor sign-in is switched on; empty = password only.
+  totpSecret   String   @default("")
+  // Secret waiting for its first code (set up, not yet confirmed).
+  totpPending  String   @default("")
   createdAt    DateTime @default(now())
 }
 
@@ -241,4 +247,44 @@ model Coupon {
   usedBy    String    @default("") // staff username
 
   @@index([guestId])
+}
+
+// «Balans smaku» (shisha mix finder) settings edited in the admin "Smaki" tab:
+// flavour lists, out-of-stock flavours, mix proportions, featured mixes and
+// where the finder is shown. One row, JSON; missing keys fall back to the
+// defaults in src/content/shishaFlavors.ts.
+model MixerConfig {
+  id        Int      @id @default(1)
+  data      String   @default("{}")
+  updatedAt DateTime @updatedAt
+}
+
+// "Zdjęcie dnia" on the home page: staff send a photo with a caption to the
+// Telegram bot, the newest visible one is shown. Hidden from the admin panel or
+// with the bot's delete button.
+model DailyPhoto {
+  id          Int      @id @default(autoincrement())
+  url         String
+  caption     String   @default("")
+  hidden      Boolean  @default(false)
+  // Telegram chat + message the photo came from (edits of the caption follow it).
+  tgChatId    String   @default("")
+  tgMessageId Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([hidden, createdAt])
+}
+
+// Fixed-window request counters for login, sign-up and public forms. Keys hold
+// a hash of the client IP, never the IP itself.
+model RateLimit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+}
+
+// One-time data changes already applied to this database (see prisma/dataFixes.ts).
+model AppMigration {
+  key       String   @id
+  appliedAt DateTime @default(now())
 }

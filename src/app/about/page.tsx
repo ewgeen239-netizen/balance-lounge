@@ -36,8 +36,6 @@ export default async function AboutPage() {
             hours: bar.hours,
             instagram: bar.instagram,
             facebook: bar.facebook,
-            whatsapp: bar.whatsapp,
-            telegram: bar.telegram,
             lat: bar.lat,
             lng: bar.lng,
           }}

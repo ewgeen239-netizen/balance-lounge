@@ -1,5 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { seedDatabase, syncMenu } from "./seedData";
+import { applyMenuVideos } from "./menuVideos";
+import { applyDataFixes } from "./dataFixes";
 
 // Runs during the Vercel build (see vercel.json).
 //
@@ -24,6 +26,9 @@ async function main() {
     if (!isEmpty) {
       console.log("↳ Database has data — syncing new menu items only (nothing is overwritten).");
       await syncMenu(prisma);
+      await applyDataFixes(prisma);
+      // Clips for the video menu: only where it is switched on (client preview).
+      if (process.env.NEXT_PUBLIC_FEATURE_REELS === "1") await applyMenuVideos(prisma);
       return;
     }
 
@@ -34,6 +39,9 @@ async function main() {
 
     console.log("↳ Empty database detected — seeding demo data…");
     await seedDatabase(prisma);
+    // A fresh seed already has today's contacts: mark the fixes as done.
+    await applyDataFixes(prisma);
+    if (process.env.NEXT_PUBLIC_FEATURE_REELS === "1") await applyMenuVideos(prisma);
   } catch (err) {
     console.warn("↳ ensureSeed skipped (DB not reachable yet):", (err as Error).message);
   } finally {

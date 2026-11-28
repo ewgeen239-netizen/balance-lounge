@@ -25,6 +25,8 @@ export function ContentPanel({ bar, about }: { bar: AdminBar; about: AdminAbout 
     setHours((hs) => hs.map((h) => (h.day === day ? { ...h, ...patch } : h)));
   }
 
+  const [saveErr, setSaveErr] = useState("");
+
   async function save() {
     setSaving(true);
     const res = await fetch("/api/admin/content", {
@@ -33,7 +35,7 @@ export function ContentPanel({ bar, about }: { bar: AdminBar; about: AdminAbout 
       body: JSON.stringify({
         bar: {
           address: b.address, phone: b.phone, email: b.email,
-          instagram: b.instagram, facebook: b.facebook, whatsapp: b.whatsapp, telegram: b.telegram,
+          instagram: b.instagram, facebook: b.facebook,
           heroImage: b.heroImage, heroNeon: b.heroNeon,
           lat: b.lat, lng: b.lng,
           hours, gallery,
@@ -44,7 +46,9 @@ export function ContentPanel({ bar, about }: { bar: AdminBar; about: AdminAbout 
       }),
     });
     setSaving(false);
-    if (res.ok) { setSaved(true); setTimeout(() => setSaved(false), 2500); }
+    if (res.ok) { setSaveErr(""); setSaved(true); setTimeout(() => setSaved(false), 2500); return; }
+    const j = await res.json().catch(() => ({}));
+    setSaveErr(j.error === "invalid_url" ? `${j.field === "facebook" ? "Facebook" : "Instagram"} link must start with https://` : "Not saved — check the fields and try again.");
   }
 
   return (
@@ -53,6 +57,7 @@ export function ContentPanel({ bar, about }: { bar: AdminBar; about: AdminAbout 
         <h2 className="wordmark text-2xl text-neutral-50">Site content</h2>
         <div className="flex items-center gap-3">
           {saved && <span className="text-sm text-emerald-400">Saved ✓</span>}
+          {saveErr && <span role="alert" className="text-sm text-neon">{saveErr}</span>}
           <button onClick={save} disabled={saving} className="btn-primary text-sm disabled:opacity-50">{saving ? "Saving…" : "Save all changes"}</button>
         </div>
       </div>
@@ -66,8 +71,6 @@ export function ContentPanel({ bar, about }: { bar: AdminBar; about: AdminAbout 
           <Field label="Hero neon text"><input value={b.heroNeon} onChange={(e) => setBar("heroNeon", e.target.value)} className="input" /></Field>
           <Field label="Instagram URL"><input value={b.instagram} onChange={(e) => setBar("instagram", e.target.value)} className="input" /></Field>
           <Field label="Facebook URL"><input value={b.facebook} onChange={(e) => setBar("facebook", e.target.value)} className="input" /></Field>
-          <Field label="WhatsApp URL"><input value={b.whatsapp} onChange={(e) => setBar("whatsapp", e.target.value)} className="input" /></Field>
-          <Field label="Telegram URL"><input value={b.telegram} onChange={(e) => setBar("telegram", e.target.value)} className="input" /></Field>
           <Field label="Latitude"><input type="number" step="0.0001" value={b.lat} onChange={(e) => setBar("lat", Number(e.target.value))} className="input" /></Field>
           <Field label="Longitude"><input type="number" step="0.0001" value={b.lng} onChange={(e) => setBar("lng", Number(e.target.value))} className="input" /></Field>
         </div>

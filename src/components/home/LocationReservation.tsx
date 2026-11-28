@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { mapEmbedUrl, routeUrl as venueRoute } from "@/lib/venue";
 import { useConsent, allowed } from "@/components/consent/CookieConsent";
 import { saveConsent, openCookieSettings } from "@/lib/consent";
 import { useLang } from "@/components/LangProvider";
@@ -15,8 +16,6 @@ type BarData = {
   hours: string;
   instagram: string;
   facebook: string;
-  whatsapp: string;
-  telegram: string;
   lat: number;
   lng: number;
 };
@@ -29,9 +28,9 @@ export function LocationReservation({ bar }: { bar: BarData }) {
   const order = [1, 2, 3, 4, 5, 6, 0]; // Mon..Sun
   const todayDow = new Date().getDay();
 
-  // Pin the exact coordinates (marker) but keep the address as the visible text.
-  const mapsEmbed = `https://maps.google.com/maps?q=${bar.lat},${bar.lng}&z=17&output=embed`;
-  const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${bar.lat},${bar.lng}`;
+  // Search Maps for the place itself, so the pin and the route open BALANCE's card.
+  const mapsEmbed = mapEmbedUrl(bar.address);
+  const routeUrl = venueRoute(bar.address);
 
   return (
     <section className="container-x py-16">
@@ -57,7 +56,7 @@ export function LocationReservation({ bar }: { bar: BarData }) {
               </a>
 
               <p className="label mt-6">{t("home.socials")}</p>
-              <SocialLinks instagram={bar.instagram} facebook={bar.facebook} whatsapp={bar.whatsapp} telegram={bar.telegram} />
+              <SocialLinks instagram={bar.instagram} facebook={bar.facebook} />
             </div>
 
             <div>

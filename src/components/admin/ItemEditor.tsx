@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { FEATURES } from "@/lib/features";
 import type { AdminItem, AdminCategory } from "./types";
 import { TranslatableInput } from "./TranslatableInput";
 import { OptionsEditor } from "./OptionsEditor";
@@ -23,6 +24,7 @@ export function ItemEditor({
 }) {
   const [draft, setDraft] = useState<AdminItem>(item);
   const [saving, setSaving] = useState(false);
+  const [videoBusy, setVideoBusy] = useState(false);
   const badges = parseJSON<string[]>(draft.badges, []);
   const dirty = JSON.stringify(draft) !== JSON.stringify(item);
 
@@ -50,6 +52,7 @@ export function ItemEditor({
         description: draft.description,
         price: draft.price,
         photo: draft.photo,
+        video: draft.video,
         available: draft.available,
         alwaysOpen: draft.alwaysOpen,
         badges: draft.badges,
@@ -108,6 +111,17 @@ export function ItemEditor({
 
           <ImageUpload value={draft.photo} onChange={(url) => set("photo", url)} />
 
+          {/* Optional clip for the menu's Reels view; without one the photo is animated. */}
+          {FEATURES.reels && (
+            <ImageUpload
+              value={draft.video ?? ""}
+              onChange={(url) => set("video", url)}
+              label="Wideo do Reels (pionowe, 5–15 s, bez dźwięku) — opcjonalnie"
+              allowVideo
+              onBusyChange={setVideoBusy}
+            />
+          )}
+
           <OptionsEditor value={draft.options} onChange={(v) => set("options", v)} />
 
           <div className="flex flex-wrap items-center gap-6">
@@ -142,7 +156,7 @@ export function ItemEditor({
 
         <div className="mt-8 flex justify-end gap-3">
           <button onClick={close} className="btn-ghost">Cancel</button>
-          <button onClick={save} disabled={saving} className="btn-primary disabled:opacity-50">{saving ? "Saving…" : "Save"}</button>
+          <button onClick={save} disabled={saving || videoBusy} className="btn-primary disabled:opacity-50">{saving ? "Saving…" : "Save"}</button>
         </div>
       </div>
     </div>

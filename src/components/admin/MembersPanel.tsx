@@ -96,7 +96,7 @@ export function MembersPanel({ currentName }: { currentName: string }) {
         </div>
         <div>
           <label className="label">Password</label>
-          <input type="text" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} className="input" required minLength={6} />
+          <input type="text" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} className="input" required minLength={10} />
         </div>
         <div>
           <label className="label">Role</label>
