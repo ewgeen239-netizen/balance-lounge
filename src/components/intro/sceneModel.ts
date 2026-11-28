@@ -145,13 +145,17 @@ export function createIntroScene(canvas: HTMLCanvasElement, _kind: SceneKind): I
   scene.environment = room;
   let hdrEnv: THREE.Texture | null = null;
   let disposed = false;
-  new HDRLoader().load(HDRI_URL, (tex) => {
-    if (disposed) return tex.dispose();
-    tex.mapping = THREE.EquirectangularReflectionMapping;
-    hdrEnv = pmrem.fromEquirectangular(tex).texture;
-    tex.dispose();
-    scene.environment = hdrEnv;
-  });
+  // The studio lighting (1.6 MB) is fetched only after the model has arrived,
+  // so it never competes with it for bandwidth; until then the RoomEnvironment
+  // above lights the hookah.
+  const loadHdr = () =>
+    new HDRLoader().load(HDRI_URL, (tex) => {
+      if (disposed) return tex.dispose();
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      hdrEnv = pmrem.fromEquirectangular(tex).texture;
+      tex.dispose();
+      scene.environment = hdrEnv;
+    });
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 50);
   const key = new THREE.DirectionalLight(0xffe0bd, 2.4);
@@ -321,6 +325,7 @@ export function createIntroScene(canvas: HTMLCanvasElement, _kind: SceneKind): I
     coalLight.position.set(0, coalY + 0.03, 0.02);
     ready = true;
     markLoaded();
+    loadHdr();
   }, undefined, (err) => markFailed(err));
 
   // Smoke over the bowl.

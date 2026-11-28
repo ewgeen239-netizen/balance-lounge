@@ -135,9 +135,9 @@ function deviceLanguage(): string {
 
 // Runs before first paint: a guest who already saw the intro this session
 // never gets a flash of it; otherwise the page behind can't scroll.
-// When the intro will play, it also starts fetching the hookah model and its
-// lighting right away, in parallel with the page's JS.
-const PRELOAD = ["/models/hookah.glb", "/intro/brown_photostudio_02_1k.hdr"];
+// When the intro will play, it also starts fetching the hookah model right
+// away, in parallel with the page's JS (its lighting follows once it's in).
+const PRELOAD = ["/models/hookah.glb"];
 const BOOT = `(function(){try{var d=document.documentElement;if(location.search.indexOf('intro=')<0&&sessionStorage.getItem('${SEEN_KEY}')){d.classList.add('intro-seen')}else{d.classList.add('intro-lock');${JSON.stringify(PRELOAD)}.forEach(function(u){if(document.querySelector('link[href="'+u+'"]'))return;var l=document.createElement('link');l.rel='preload';l.as='fetch';l.href=u;l.crossOrigin='anonymous';document.head.appendChild(l)})}}catch(e){}})()`;
 const NOSCRIPT = `.site-intro{display:none!important}html.intro-lock,html.intro-lock body{overflow:auto!important}html.intro-lock main{transform:none!important;opacity:1!important}`;
 
