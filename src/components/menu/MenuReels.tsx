@@ -22,7 +22,7 @@ const L = {
   next: { pl: "Następna pozycja", ru: "Следующая позиция", en: "Next item", ua: "Наступна позиція", de: "Nächster Artikel" },
 } satisfies Record<string, T>;
 
-const BADGE_KEY: Record<string, string> = { nowosc: "badge.nowosc", popularne: "badge.popularne", "18+": "badge.18" };
+const BADGE_KEY: Record<string, string> = { nowosc: "badge.nowosc", popularne: "badge.popularne", "18+": "badge.18", dodatek: "badge.dodatek" };
 
 /**
  * Full-screen vertical feed of the menu, like Reels / TikTok: one item per

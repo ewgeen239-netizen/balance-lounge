@@ -10,7 +10,7 @@ import type { MenuItemDTO } from "./MenuBrowser";
 type OptionItem = { name: unknown; price: number };
 type OptionGroup = { name: unknown; required?: boolean; portion?: boolean; list: OptionItem[] };
 
-const BADGE_KEY: Record<string, string> = { nowosc: "badge.nowosc", popularne: "badge.popularne", "18+": "badge.18" };
+const BADGE_KEY: Record<string, string> = { nowosc: "badge.nowosc", popularne: "badge.popularne", "18+": "badge.18", dodatek: "badge.dodatek" };
 
 export function ItemModal({ item, onClose }: { item: MenuItemDTO | null; onClose: () => void }) {
   const { t, tr } = useLang();

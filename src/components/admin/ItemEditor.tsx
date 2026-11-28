@@ -9,7 +9,7 @@ import { ImageUpload } from "./ImageUpload";
 import { tr, DEFAULT_LANG } from "@/lib/i18n";
 import { parseJSON } from "@/lib/utils";
 
-const BADGES = ["nowosc", "popularne", "18+"];
+const BADGES = ["nowosc", "popularne", "18+", "dodatek"];
 
 export function ItemEditor({
   item,

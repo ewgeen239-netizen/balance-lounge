@@ -30,6 +30,8 @@ function badgesFor(cat: ChoiceCategory, item: ChoiceItem): string[] {
     if (l === "new") b.add("nowosc");
   }
   if (ALCOHOL.has(cat.hurl)) b.add("18+");
+  // Sold with a shisha, not on its own.
+  if (/^electroniczny cybuch$/i.test(item.name.trim())) b.add("dodatek");
   return [...b];
 }
 

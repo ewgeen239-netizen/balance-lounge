@@ -127,6 +127,7 @@ export const UI: Dict = {
   "badge.nowosc": { pl: "Nowość", ru: "Новинка", en: "New", ua: "Новинка" },
   "badge.popularne": { pl: "Popularne", ru: "Популярное", en: "Popular", ua: "Популярне" },
   "badge.18": { pl: "18+", ru: "18+", en: "18+", ua: "18+" },
+  "badge.dodatek": { pl: "Dodatek", ru: "Дополнение", en: "Add-on", ua: "Доповнення", de: "Extra" },
 
   "book.title": { pl: "Rezerwacja stolika", ru: "Бронирование столика", en: "Table reservation", ua: "Бронювання столика" },
   "book.date": { pl: "Data", ru: "Дата", en: "Date", ua: "Дата" },

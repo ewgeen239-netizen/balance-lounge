@@ -35,6 +35,7 @@ const BADGE_STYLE: Record<string, string> = {
   nowosc: "bg-emerald-500/15 text-emerald-300 border-emerald-400/30",
   popularne: "bg-ember/15 text-ember border-ember/30",
   "18+": "bg-neon/15 text-neon border-neon/30",
+  dodatek: "bg-sky-500/15 text-sky-200 border-sky-300/30",
 };
 
 // Info sections are fixed official/legal notices — rendered separately, not as

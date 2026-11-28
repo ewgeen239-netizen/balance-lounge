@@ -22,6 +22,25 @@ const FIXES: { key: string; run: (prisma: PrismaClient) => Promise<void> }[] = [
       });
     },
   },
+  {
+    // Owner, 2026-11-28: "Electroniczny cybuch" is an add-on to a shisha.
+    key: "2026-11-28-cybuch-dodatek",
+    run: async (prisma) => {
+      const items = await prisma.menuItem.findMany({ select: { id: true, name: true, badges: true } });
+      for (const it of items) {
+        let pl = it.name;
+        try {
+          pl = String(JSON.parse(it.name).pl ?? it.name);
+        } catch {}
+        if (pl.trim().toLowerCase() !== "electroniczny cybuch") continue;
+        let badges: string[] = [];
+        try {
+          badges = JSON.parse(it.badges);
+        } catch {}
+        if (!badges.includes("dodatek")) await prisma.menuItem.update({ where: { id: it.id }, data: { badges: JSON.stringify(["dodatek", ...badges]) } });
+      }
+    },
+  },
 ];
 
 export async function applyDataFixes(prisma: PrismaClient): Promise<void> {

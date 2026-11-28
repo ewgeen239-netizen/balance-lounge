@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useLang } from "./LangProvider";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useReservation } from "./booking/ReservationModal";
 import { Wordmark } from "./Wordmark";
 import { cn } from "@/lib/utils";
+import { openQuickLinks } from "./links/linksNav";
+
+const QUICK = { pl: "Szybki wybór", ru: "Быстрый выбор", en: "Quick links", ua: "Швидкий вибір", de: "Schnellauswahl" };
 
 const NAV = [
   { href: "/", key: "nav.home" },
@@ -19,7 +22,8 @@ const NAV = [
 
 export function Header() {
   const pathname = usePathname();
-  const { t } = useLang();
+  const { t, tr } = useLang();
+  const router = useRouter();
   const { open: openReservation } = useReservation();
   const [scrolled, setScrolled] = useState(false);
 
@@ -61,6 +65,8 @@ export function Header() {
 
           {/* Right controls */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3.5">
+            {/* Back to the quick-choice screen (desktop; on phones it leads the nav row) */}
+            <QuickButton className="hidden h-9 w-9 lg:flex" label={tr(QUICK)} onClick={() => openQuickLinks(pathname, () => router.push("/"))} />
             <LanguageSwitcher />
             <button
               onClick={openReservation}
@@ -80,6 +86,7 @@ export function Header() {
         {/* Mobile / tablet nav row (top panel, no hamburger) */}
         {/* Never wraps a label; if a language's words don't fit, the row scrolls sideways. */}
         <nav className="mt-3 flex items-center justify-between gap-0.5 overflow-x-auto border-t border-white/5 pt-2.5 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
+          <QuickButton className="flex h-8 w-8" label={tr(QUICK)} onClick={() => openQuickLinks(pathname, () => router.push("/"))} />
           {NAV.map((n) => (
             <Link
               key={n.href}
@@ -124,5 +131,26 @@ function NavLink({ href, active, label }: { href: string; active: boolean; label
         )}
       />
     </Link>
+  );
+}
+
+/** Grid icon that brings back the quick-choice screen. */
+function QuickButton({ className, label, onClick }: { className: string; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={cn(
+        "shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-neutral-200 transition hover:border-ember/50 hover:text-ember",
+        className,
+      )}
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
+        <rect x="4" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" />
+        <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" />
+      </svg>
+    </button>
   );
 }

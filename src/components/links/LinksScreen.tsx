@@ -6,6 +6,7 @@ import { useLang } from "@/components/LangProvider";
 import type { EventDTO } from "@/lib/events";
 import type { T } from "@/components/menu/MenuBrowser";
 import { QuickLinks, type LinksBar } from "./QuickLinks";
+import { LINKS_STATE, OPEN_LINKS_EVENT, OPEN_LINKS_KEY } from "./linksNav";
 
 const L = {
   tagline: {
@@ -30,17 +31,40 @@ const GRAIN = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/s
  * overlay), once per visit; "Go to the website" reveals the page under it.
  * Also opens the menu page, which is where the table QR codes point.
  * `?links` in the address shows it on every load (for review).
+ *
+ * In the browser history it is a page of its own (see linksNav.ts): the entry
+ * it shows on is marked, leaving it pushes a new entry, so Back from anywhere
+ * on the site returns to it. The header button opens it again, too.
  */
 export function LinksScreen(props: Props) {
   const { tr } = useLang();
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
+  const show = () => {
+    setLeaving(false);
+    setOpen(true);
+  };
+  // Marks the current history entry as the quick-choice screen.
+  const markEntry = () => history.replaceState({ ...history.state, [LINKS_STATE]: true }, "");
+
   useEffect(() => {
+    // Back from another page (or a reload) onto the entry the screen was on.
+    if (history.state?.[LINKS_STATE]) return show();
+
+    // The header button on another page sent us here to open it.
+    let requested = false;
     let seen = false;
     try {
+      requested = sessionStorage.getItem(OPEN_LINKS_KEY) === "1";
+      sessionStorage.removeItem(OPEN_LINKS_KEY);
       seen = sessionStorage.getItem(SEEN_KEY) === "1";
     } catch {}
+    if (requested) {
+      markEntry();
+      return show();
+    }
+
     const params = new URLSearchParams(location.search);
     const forced = params.has("links");
     // A shared menu item (/menu?item=…) goes straight to that item.
@@ -49,8 +73,37 @@ export function LinksScreen(props: Props) {
     try {
       sessionStorage.setItem(SEEN_KEY, "1");
     } catch {}
-    setOpen(true);
+    markEntry();
+    show();
   }, []);
+
+  // Back / Forward between the screen and the page under it; the header button.
+  useEffect(() => {
+    const onPop = () => {
+      if (history.state?.[LINKS_STATE]) show();
+      else setOpen((o) => {
+        if (o) setLeaving(true);
+        return o;
+      });
+    };
+    const onOpen = () => {
+      history.pushState({ ...history.state, [LINKS_STATE]: true }, "");
+      show();
+    };
+    window.addEventListener("popstate", onPop);
+    window.addEventListener(OPEN_LINKS_EVENT, onOpen);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener(OPEN_LINKS_EVENT, onOpen);
+    };
+  }, []);
+
+  // The leave animation, however the screen is left.
+  useEffect(() => {
+    if (!leaving) return;
+    const t = window.setTimeout(() => setOpen(false), 520);
+    return () => window.clearTimeout(t);
+  }, [leaving]);
 
   useEffect(() => {
     if (!open) return;
@@ -64,9 +117,11 @@ export function LinksScreen(props: Props) {
 
   if (!open) return null;
 
+  // "Go to the website" / the current page's button: the page gets its own
+  // history entry, so Back comes back to this screen.
   const close = () => {
+    if (history.state?.[LINKS_STATE]) history.pushState({ ...history.state, [LINKS_STATE]: false }, "");
     setLeaving(true);
-    window.setTimeout(() => setOpen(false), 520);
   };
   const shareSite = async () => {
     try {
