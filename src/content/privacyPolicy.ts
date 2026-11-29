@@ -15,7 +15,7 @@ export const COMPANY = {
   phone: "729 559 179",
 };
 
-export const POLICY_EFFECTIVE_DATE = "11 października 2026 r.";
+export const POLICY_EFFECTIVE_DATE = "29 listopada 2026 r.";
 
 export type PolicyBlock =
   | { p: string }
@@ -51,7 +51,7 @@ export const POLICY: PolicySection[] = [
               "Rezerwacja stolika — przez stronę, telefonicznie lub przez obsługę",
               "imię, numer telefonu, e-mail (opcjonalnie), data i godzina, liczba gości, komentarz, numer stolika",
               "art. 6 ust. 1 lit. b RODO — działania na Twoje żądanie przed zawarciem umowy i jej wykonanie",
-              "Rezerwacja jest usuwana automatycznie 5 godzin po zamknięciu lokalu w dniu rezerwacji",
+              "Rezerwacja bez konta jest usuwana automatycznie 5 godzin po zamknięciu lokalu w dniu rezerwacji; rezerwacja złożona po zalogowaniu na konto zostaje w historii rezerwacji konta do jego usunięcia",
             ],
             [
               "Potwierdzenie rezerwacji SMS-em lub e-mailem",

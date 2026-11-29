@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/adminGuard";
 import { TABLES } from "@/lib/tables";
 import { notifyGuestConfirmed } from "@/lib/reservationActions";
+import { panelReservations } from "@/lib/reservationCleanup";
 
 const STATUSES = ["pending", "confirmed", "seated", "cancelled"];
 const VALID_TABLES = new Set(TABLES.map((t) => t.no));
@@ -15,15 +16,8 @@ export async function GET(req: Request) {
   const date = searchParams.get("date");
   const status = searchParams.get("status");
 
-  const where: Record<string, unknown> = {};
-  if (date) where.date = date;
-  if (status && status !== "all") where.status = status;
-
-  const reservations = await prisma.reservation.findMany({
-    where,
-    orderBy: [{ date: "asc" }, { time: "asc" }],
-  });
-  return NextResponse.json(reservations);
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return NextResponse.json({ error: "validation" }, { status: 400 });
+  return NextResponse.json(await panelReservations({ date, status }));
 }
 
 /** Walk-in / phone booking taken by staff. Unlike the public form this accepts

@@ -162,6 +162,8 @@ export const UI: Dict = {
   "acc.email": { pl: "E-mail", ru: "E-mail", en: "Email", ua: "E-mail" },
   "acc.password": { pl: "Hasło", ru: "Пароль", en: "Password", ua: "Пароль" },
   "acc.history": { pl: "Historia rezerwacji", ru: "История броней", en: "Reservation history", ua: "Історія бронювань" },
+  "acc.upcoming": { pl: "Nadchodzące", ru: "Предстоящие", en: "Upcoming", ua: "Майбутні" },
+  "acc.past": { pl: "Minione", ru: "Прошедшие", en: "Past", ua: "Минулі" },
   "acc.noHistory": { pl: "Brak rezerwacji.", ru: "Броней пока нет.", en: "No reservations yet.", ua: "Бронювань поки немає." },
   "acc.hello": { pl: "Witaj", ru: "Привет", en: "Welcome", ua: "Вітаємо" },
 

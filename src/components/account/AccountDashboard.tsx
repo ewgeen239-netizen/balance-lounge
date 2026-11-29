@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { LoyaltyPanel } from "./LoyaltyPanel";
 import { FEATURES } from "@/lib/features";
 import type { LoyaltyDTO } from "@/lib/loyalty";
+import { cn } from "@/lib/utils";
 
 type Resv = { id: number; date: string; time: string; guests: number; zone: string; status: string; comment: string };
 
@@ -23,6 +24,11 @@ export function AccountDashboard({
 }) {
   const { t } = useLang();
   const router = useRouter();
+
+  // Today's and later bookings first (soonest on top), then the history (newest on top).
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" }).format(new Date());
+  const upcoming = reservations.filter((r) => r.date >= today).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const past = reservations.filter((r) => r.date < today);
 
   async function logout() {
     await fetch("/api/auth/guest/logout", { method: "POST" });
@@ -52,20 +58,32 @@ export function AccountDashboard({
           {t("acc.noHistory")}
         </p>
       ) : (
-        <ul className="space-y-3">
-          {reservations.map((r) => (
-            <li key={r.id} className="glass card-hover flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
-              <div>
-                <p className="font-medium text-neutral-100">{r.date} — {r.time}</p>
-                <p className="text-sm text-neutral-400">
-                  {r.guests} {t("book.guests").toLowerCase()}
-                </p>
-                {r.comment && <p className="mt-1 text-sm text-neutral-500">{r.comment}</p>}
-              </div>
-              <StatusBadge status={r.status} />
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-8">
+          {[
+            { key: "acc.upcoming", list: upcoming, past: false },
+            { key: "acc.past", list: past, past: true },
+          ]
+            .filter((g) => g.list.length > 0)
+            .map((g) => (
+              <section key={g.key}>
+                <p className="label mb-3">{t(g.key)}</p>
+                <ul className="space-y-3">
+                  {g.list.map((r) => (
+                    <li key={r.id} className={cn("glass card-hover flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5", g.past && "opacity-70")}>
+                      <div>
+                        <p className="font-medium tabular-nums text-neutral-100">{r.date} — {r.time}</p>
+                        <p className="text-sm text-neutral-400">
+                          {r.guests} {t("book.guests").toLowerCase()}
+                        </p>
+                        {r.comment && <p className="mt-1 text-sm text-neutral-500">{r.comment}</p>}
+                      </div>
+                      <StatusBadge status={r.status} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+        </div>
       )}
     </div>
   );
