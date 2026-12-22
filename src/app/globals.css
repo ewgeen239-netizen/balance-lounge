@@ -184,7 +184,7 @@ html.intro-lock body { overflow: hidden; }
   color: #f4e7d6;
   overflow: hidden;
   /* Failsafe: if scripts never run, get out of the way. */
-  animation: intro-failsafe 0.6s ease 14s forwards;
+  animation: intro-failsafe 0.6s ease 20s forwards;
 }
 /* Poster units: the 3D/2D intro is laid out on a 430×932 phone screen scaled
    to fit, so phones and desktops see the same composition. */
@@ -292,11 +292,101 @@ html.intro-lock body { overflow: hidden; }
   color: #f4e7d6;
   text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9), 0 0 26px rgba(230, 161, 90, 0.35);
 }
+/* The intro film (film.ts). Everything here moves without JavaScript. */
+.site-intro--film {
+  background:
+    radial-gradient(60% 45% at 50% 46%, rgba(92, 26, 10, 0.55), transparent 75%),
+    #070405;
+}
+.intro-film { position: absolute; inset: 0; transform-origin: 50% 30%; will-change: transform; }
+.intro-film__shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+video.intro-film__shot { opacity: 0; }
+.intro-film__shot.is-on { opacity: 1; }
+/* The film is over and the page isn't ready yet: keep drifting into the smoke. */
+.intro-film__shot.is-over { animation: film-drift 14s cubic-bezier(0.2, 0.6, 0.4, 1) forwards; }
+/* Tablets and other near-square screens: the upright film at full height, its
+   sides melting into the backdrop, instead of a blown-up crop. */
+@media (min-aspect-ratio: 62/100) {
+  .intro-film[data-shape="tall"] > :is(.intro-film__shot, .intro-film__line) {
+    left: 50%;
+    right: auto;
+    width: 62vh;
+    transform: translateX(-50%);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+  }
+}
+/* The outline draws itself, then glimmers until the film covers it. */
+.intro-film__line { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.5s ease; }
+.intro-film__line path {
+  fill: none;
+  stroke: #f0b06a;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: film-draw 1s cubic-bezier(0.4, 0, 0.2, 1) both, film-glimmer 1.6s ease-in-out 1.2s infinite alternate;
+}
+.intro-film__line path.halo { stroke: rgba(255, 110, 40, 0.16); stroke-width: 11; }
+/* Covered by the film: gone for good, so it costs nothing while the film plays. */
+.intro-film[data-mode="video"] .intro-film__line,
+.intro-film[data-mode="lite"] .intro-film__line { opacity: 0; visibility: hidden; transition: opacity 0.5s ease, visibility 0s 0.5s; }
+.intro-film__embers { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.intro-film__embers i {
+  position: absolute;
+  bottom: -2%;
+  border-radius: 50%;
+  background: #ffb26b;
+  box-shadow: 0 0 8px rgba(255, 130, 50, 0.9);
+  animation: film-ember 8s linear infinite;
+}
+.intro-film__shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, rgba(7, 4, 5, 0.92), rgba(7, 4, 5, 0.55) 13%, transparent 27%),
+    linear-gradient(to bottom, rgba(7, 4, 5, 0.6), transparent 16%);
+}
+.intro-film__top {
+  position: absolute;
+  inset: max(4.5vh, calc(env(safe-area-inset-top) + 14px)) 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.intro-film__foot {
+  position: absolute;
+  inset: auto 0 max(6vh, calc(env(safe-area-inset-bottom) + 34px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.intro-film__bar { width: min(56vw, 240px); height: 1px; background: rgba(255, 255, 255, 0.14); }
+.intro-film__bar > span {
+  display: block;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, #c47a2f, #f0c088, #ff5a63);
+  box-shadow: 0 0 10px rgba(240, 192, 136, 0.8);
+}
+@keyframes film-drift { to { scale: 1.25; } }
+@keyframes film-draw { to { stroke-dashoffset: 0; } }
+@keyframes film-glimmer { from { stroke-opacity: 1; } to { stroke-opacity: 0.45; } }
+@keyframes film-ember {
+  0% { transform: translate(0, 0); opacity: 0; }
+  12% { opacity: 0.7; }
+  60% { transform: translate(14px, -62vh); opacity: 0.45; }
+  100% { transform: translate(-6px, -104vh); opacity: 0; }
+}
 /* Page rises into place while the intro floats away. */
 html.intro-lock main {
   transform: translateY(48px);
   opacity: 0.4;
-  animation: intro-main-failsafe 0.6s ease 14s forwards;
+  animation: intro-main-failsafe 0.6s ease 20s forwards;
 }
 @keyframes intro-main-failsafe { to { transform: none; opacity: 1; } }
 html.intro-leaving main { transition: transform 1.3s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 1.3s ease; }

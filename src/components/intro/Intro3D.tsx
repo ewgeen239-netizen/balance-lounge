@@ -8,18 +8,6 @@ import type { IntroScene, SceneKind } from "./scene3d";
 
 export type LiveFrame = { p: number; time: number; exit: number };
 
-// Start downloading three.js + the model scene as soon as this module runs
-// (with the page's JS), not after React has mounted the intro — unless this
-// visit already saw it. The same promise is reused by the component below.
-const SEEN_KEY = "balance_intro_seen";
-let modelScene: Promise<typeof import("./sceneModel")> | null = null;
-const loadModelScene = () => (modelScene ??= import("./sceneModel"));
-if (typeof window !== "undefined") {
-  try {
-    if (location.search.includes("intro=") || !sessionStorage.getItem(SEEN_KEY)) loadModelScene().catch(() => {});
-  } catch {}
-}
-
 /**
  * Full-screen WebGL stage for the intro. three.js and the scene are imported
  * lazily; until they are ready nothing is drawn (the overlay's own glow shows).
@@ -48,7 +36,7 @@ export function Intro3D({
 
     const fit = () => scene?.resize(canvas.clientWidth, canvas.clientHeight);
 
-    (model ? loadModelScene() : import("./scene3d"))
+    (model ? import("./sceneModel") : import("./scene3d"))
       .then(({ createIntroScene }) => {
         if (cancelled) return;
         scene = createIntroScene(canvas, kind);
